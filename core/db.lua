@@ -3,9 +3,9 @@ RIFT.DB = RIFT.DB or {}
 local migrations = {}
 
 local function runMigration(sql)
-    RIFT.DB.Handle:exec(sql, function(success, error)
+    RIFT.DB.Handle:exec(sql, function(success, err)
         if not success then
-            RIFT.Log.Error("DB", "Failed to run migration: %s", tostring(error))
+            RIFT.Log.Error("DB", "Failed to run migration: %s", tostring(err))
         end
     end)
 end

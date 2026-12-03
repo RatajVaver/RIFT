@@ -54,9 +54,9 @@ function RIFT.Players.Release(steamId, callback)
     ]], {
         steamId = steamId,
         serverId = RIFT.Meta.ServerId
-    }, function(success, error, affectedRows)
+    }, function(success, err, affectedRows)
         if callback then
-            callback(success and affectedRows > 0, error)
+            callback(success and affectedRows > 0, err)
         end
     end)
 end
@@ -66,9 +66,9 @@ local TRANSFER_FAILED = "Failed to transfer you to that server. Please try again
 function RIFT.Players.TransferTo(player, address, title, callback)
     local steamId = player:GetSteamID()
 
-    RIFT.Players.Release(steamId, function(success, error)
+    RIFT.Players.Release(steamId, function(success, err)
         if not success then
-            RIFT.Log.Warning("Players", "Failed to release player %s before transfer: %s", steamId, tostring(error))
+            RIFT.Log.Warning("Players", "Failed to release player %s before transfer: %s", steamId, tostring(err))
             if callback then callback(false, TRANSFER_FAILED) end
             return
         end
@@ -82,11 +82,11 @@ function RIFT.Players.OnJoin(player)
     local steamId = player:GetSteamID()
     RIFT.Players.Cache[player.ID] = setmetatable({ steamId = steamId }, RIFT.Players.Entry)
 
-    RIFT.Players.Lock(steamId, function(success, error)
+    RIFT.Players.Lock(steamId, function(success, err)
         if success then
             RIFT.Hooks.Run("playerLocked", player, steamId)
         else
-            RIFT.Log.Warning("Players", "Failed to lock player %s: %s", steamId, tostring(error))
+            RIFT.Log.Warning("Players", "Failed to lock player %s: %s", steamId, tostring(err))
             RIFT.Notify.Error(player, "Failed to initialize your character session. Please reconnect.")
         end
     end)
@@ -98,12 +98,20 @@ function RIFT.Players.OnQuit(id)
     RIFT.Players.Cache[id] = nil
     if not cached then return end
 
-    RIFT.Players.Release(cached.steamId, function(success, error)
+    RIFT.Players.Release(cached.steamId, function(success, err)
         if success then
             RIFT.Hooks.Run("playerReleased", cached.steamId, cached)
-        elseif error then
-            RIFT.Log.Warning("Players", "Failed to release player %s: %s", cached.steamId, tostring(error))
+        elseif err then
+            RIFT.Log.Warning("Players", "Failed to release player %s: %s", cached.steamId, tostring(err))
         end
     end)
 end
 on("player_quit", RIFT.Players.OnQuit)
+
+function RIFT.Players.RegisterConnected()
+    for _, player in ipairs(getAllPlayers()) do
+        if not RIFT.Players.Cache[player.ID] then
+            RIFT.Players.OnJoin(player)
+        end
+    end
+end

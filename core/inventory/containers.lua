@@ -47,7 +47,7 @@ function RIFT.Containers.Entry:CanAccess(player)
     if self.type == "character" then
         local character = RIFT.Players.GetCharacter(player)
         if not character or character:GetID() ~= self.ownerCharacterId then
-            return false, "This isn't your inventory"
+            return false, "This is not your inventory."
         end
     end
 
@@ -79,9 +79,9 @@ function RIFT.Containers.Create(options, callback)
     RIFT.DB.Handle:prepare("INSERT INTO rift_containers (type, owner_character_id, created_at) VALUES (:type, :ownerCharacterId, NOW())", {
         type = containerType,
         ownerCharacterId = options.ownerCharacterId or NULL
-    }, function(success, error, insertId)
+    }, function(success, err, insertId)
         if not success then
-            callback(false, error)
+            callback(false, err)
             return
         end
 
@@ -91,7 +91,7 @@ end
 
 function RIFT.Containers.Delete(id, callback)
     RIFT.DB.Handle:prepare("DELETE FROM rift_containers WHERE id = :id", { id = id },
-        function(success, error, affected)
+        function(success, err, affected)
             local deleted = success and affected > 0
             if deleted then
                 local container = RIFT.Containers.Cache[id]
@@ -100,7 +100,9 @@ function RIFT.Containers.Delete(id, callback)
                     RIFT.Hooks.Run("containerUnloaded", container)
                 end
             end
-            if callback then callback(deleted, error) end
+            if callback then
+                callback(deleted, not deleted and (err or "Container not found.") or nil)
+            end
         end)
 end
 
@@ -113,15 +115,15 @@ function RIFT.Containers.Load(id, callback)
 
     RIFT.DB.Handle:prepare("SELECT id, type, owner_character_id FROM rift_containers WHERE id = :id", {
         id = id
-    }, function(success, error, rows)
+    }, function(success, err, rows)
         if not success then
-            callback(false, error)
+            callback(false, err)
             return
         end
 
         local row = rows[1]
         if not row then
-            callback(false, "Container not found")
+            callback(false, "Container not found.")
             return
         end
 

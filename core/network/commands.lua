@@ -28,9 +28,9 @@ addChatCommand("travel", function(player, arguments)
         return
     end
 
-    RIFT.Players.TransferTo(player, server.address, server.title, function(success, error)
+    RIFT.Players.TransferTo(player, server.address, server.title, function(success, err)
         if not success then
-            RIFT.Notify.Error(player, error or "Failed to travel to that server. Please try again.")
+            RIFT.Notify.Error(player, err or "Failed to travel to that server. Please try again.")
         end
     end)
 end)

@@ -7,9 +7,9 @@ function RIFT.Characters.FindByRP2UID(rp2Uid, callback)
     RIFT.DB.Handle:prepare(
         "SELECT character_id FROM rift_character_data WHERE `key` = 'rp2_uid' AND value = :value",
         { value = JSON.stringify(rp2Uid) },
-        function(success, error, rows)
+        function(success, err, rows)
             if not success then
-                callback(false, error)
+                callback(false, err)
                 return
             end
             callback(true, nil, rows[1] and rows[1].character_id)
@@ -18,9 +18,9 @@ end
 
 local function adoptRP2Link(entry, rp2Uid)
     Task.Spawn(function()
-        local success, error, existingId = Task.Await(RIFT.Characters.FindByRP2UID, rp2Uid)
+        local success, err, existingId = Task.Await(RIFT.Characters.FindByRP2UID, rp2Uid)
         if not success then
-            RIFT.Log.Warning("Modules(rp2)", "Failed to look up link for '%s': %s", rp2Uid, tostring(error))
+            RIFT.Log.Warning("Modules(rp2)", "Failed to look up link for '%s': %s", rp2Uid, tostring(err))
             return
         end
 
@@ -30,9 +30,9 @@ local function adoptRP2Link(entry, rp2Uid)
             return
         end
 
-        local linkOk, linkErr = Task.Await(entry, "SetRP2UID", rp2Uid)
-        if not linkOk then
-            RIFT.Log.Warning("Modules(rp2)", "Failed to link character #%d to '%s': %s", entry:GetID(), rp2Uid, tostring(linkErr))
+        success, err = Task.Await(entry, "SetRP2UID", rp2Uid)
+        if not success then
+            RIFT.Log.Warning("Modules(rp2)", "Failed to link character #%d to '%s': %s", entry:GetID(), rp2Uid, tostring(err))
         end
     end)
 end
@@ -50,31 +50,33 @@ local function mirrorFromRP2(player, uid)
     local steamId = player:GetSteamID()
 
     Task.Spawn(function()
-        local success, error, id = Task.Await(RIFT.Characters.Create, steamId, rp2CharacterName(player, uid))
+        local success, err, id = Task.Await(RIFT.Characters.Create, steamId, rp2CharacterName(player, uid))
         if not success then
-            RIFT.Log.Warning("Modules(rp2)", "Failed to mirror-create RIFT character for %s: %s", steamId, tostring(error))
+            RIFT.Log.Warning("Modules(rp2)", "Failed to mirror-create RIFT character for %s: %s", steamId, tostring(err))
             return
         end
 
-        local loadOk, loadErr, entry = Task.Await(RIFT.Characters.Load, id)
-        if not loadOk then
-            RIFT.Log.Warning("Modules(rp2)", "Failed to load mirrored character #%d: %s", id, tostring(loadErr))
+        local entry
+        success, err, entry = Task.Await(RIFT.Characters.Load, id)
+        if not success then
+            RIFT.Log.Warning("Modules(rp2)", "Failed to load mirrored character #%d: %s", id, tostring(err))
             return
         end
 
-        local linkOk, linkErr = Task.Await(entry, "SetRP2UID", uid)
-        if not linkOk then
-            RIFT.Log.Warning("Modules(rp2)", "Failed to link mirrored character #%d to '%s': %s", id, uid, tostring(linkErr))
+        success, err = Task.Await(entry, "SetRP2UID", uid)
+        if not success then
+            RIFT.Log.Warning("Modules(rp2)", "Failed to link mirrored character #%d to '%s': %s", id, uid, tostring(err))
         end
 
-        local selectOk, selectErr = Task.Await(RIFT.Characters.Select, player, id)
-        if not selectOk then
-            RIFT.Log.Warning("Modules(rp2)", "Failed to select mirrored character #%d for %s: %s", id, steamId, tostring(selectErr))
+        success, err = Task.Await(RIFT.Characters.Select, player, id)
+        if not success then
+            RIFT.Log.Warning("Modules(rp2)", "Failed to select mirrored character #%d for %s: %s", id, steamId, tostring(err))
+            RIFT.Notify.Error(player, "Failed to select your new character. Use /charselect.")
         end
     end)
 end
 
-on("RP2_charSwitch", function(player, uid)
+local function onCharacterSwitched(player, uid)
     local character = RIFT.Players.GetCharacter(player)
     if not character then
         mirrorFromRP2(player, uid)
@@ -92,7 +94,16 @@ on("RP2_charSwitch", function(player, uid)
     if not RP2.SwitchCharacter(player, linkedUid) then
         RIFT.Log.Warning("Modules(rp2)", "Failed to revert RP2 to linked character '%s' for %s", linkedUid, player:GetSteamID())
     end
-end)
+end
+on("RP2_charSwitch", onCharacterSwitched)
+
+local function onCharacterCreated(player)
+    local uid = RP2.GetCharacter(player).charId
+    if uid and not uid:isEmpty() then
+        onCharacterSwitched(player, uid)
+    end
+end
+on("RP2_charCreate", onCharacterCreated)
 
 RIFT.Hooks.Add("characterSelected", function(entry, player)
     local current = RP2.GetCharacter(player)
@@ -117,10 +128,10 @@ RIFT.Hooks.Add("characterSelected", function(entry, player)
         return
     end
 
-    entry:SetRP2UID(uid, function(success, error)
+    entry:SetRP2UID(uid, function(success, err)
         if not success then
             RIFT.Log.Warning("Modules(rp2)", "Failed to link character #%d to new RP2 character '%s': %s",
-                entry:GetID(), uid, tostring(error))
+                entry:GetID(), uid, tostring(err))
         end
     end)
 

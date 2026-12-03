@@ -8,15 +8,15 @@ addChatCommand("charcreate", function(player, args)
     end
 
     local steamId = player:GetSteamID()
-    RIFT.Characters.Create(steamId, name, function(success, error, id)
+    RIFT.Characters.Create(steamId, name, function(success, err, id)
         if not success then
-            RIFT.Notify.Error(player, "Failed to create character: " .. tostring(error))
+            RIFT.Notify.Error(player, "Failed to create character: " .. tostring(err))
             return
         end
 
-        RIFT.Characters.Select(player, id, function(success, error)
+        RIFT.Characters.Select(player, id, function(success, err)
             if not success then
-                RIFT.Notify.Error(player, "Created #" .. id .. " but failed to select it: " .. tostring(error))
+                RIFT.Notify.Error(player, "Created #" .. id .. " but failed to select it: " .. tostring(err))
                 return
             end
 
@@ -26,9 +26,9 @@ addChatCommand("charcreate", function(player, args)
 end)
 
 addChatCommand("charlist", function(player, args)
-    RIFT.Characters.List(player:GetSteamID(), function(success, error, rows)
+    RIFT.Characters.List(player:GetSteamID(), function(success, err, rows)
         if not success then
-            RIFT.Notify.Error(player, "Failed to list characters: " .. tostring(error))
+            RIFT.Notify.Error(player, "Failed to list characters: " .. tostring(err))
             return
         end
 
@@ -52,9 +52,9 @@ addChatCommand("charselect", function(player, args)
         return
     end
 
-    RIFT.Characters.Select(player, id, function(success, error)
+    RIFT.Characters.Select(player, id, function(success, err)
         if not success then
-            RIFT.Notify.Error(player, "Failed to select character #" .. id .. ": " .. tostring(error))
+            RIFT.Notify.Error(player, "Failed to select character #" .. id .. ": " .. tostring(err))
             return
         end
 

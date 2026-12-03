@@ -133,9 +133,9 @@ function RIFT.Characters.Entry:GetContainer(callback)
 
     RIFT.DB.Handle:prepare("SELECT id FROM rift_containers WHERE owner_character_id = :id AND `type` = 'character'", {
         id = self.id
-    }, function(success, error, rows)
+    }, function(success, err, rows)
         if not success then
-            callback(false, error)
+            callback(false, err)
             return
         end
 
@@ -188,9 +188,9 @@ function RIFT.Characters.Entry:Set(key, value, callback)
         params = { id = self.id, key = key, value = JSON.stringify(value) }
     end
 
-    RIFT.DB.Handle:prepare(sql, params, function(success, error)
+    RIFT.DB.Handle:prepare(sql, params, function(success, err)
         if not success then
-            RIFT.Log.Warning("Characters", "Failed to save character %d variable '%s': %s", self.id, key, tostring(error))
+            RIFT.Log.Warning("Characters", "Failed to save character %d variable '%s': %s", self.id, key, tostring(err))
         end
         if callback then callback(success, not success and "Failed to save character. Please try again." or nil) end
     end)
@@ -215,10 +215,10 @@ function RIFT.Characters.Create(steamId, name, callback)
     end
 
     Task.Spawn(function()
-        local success, error, rows = Task.Await(RIFT.Characters.List, steamId)
+        local success, err, rows = Task.Await(RIFT.Characters.List, steamId)
         if not success then
             RIFT.Log.Warning("Characters", "Failed to list characters for %s before create: %s",
-                steamId, tostring(error))
+                steamId, tostring(err))
             callback(false, "Failed to create character. Please try again.")
             return
         end
@@ -281,12 +281,12 @@ function RIFT.Characters.Load(id, callback)
     end
 
     Task.Spawn(function()
-        local success, error, rows = Task.Await(RIFT.DB.Handle, "prepare",
+        local success, err, rows = Task.Await(RIFT.DB.Handle, "prepare",
             "SELECT " .. table.concat(selected, ", ") .. " FROM `rift_characters` WHERE `id` = :id AND `deleted_at` IS NULL",
             { id = id })
 
         if not success then
-            callback(false, error)
+            callback(false, err)
             return
         end
 
@@ -337,10 +337,15 @@ function RIFT.Characters.Unload(id)
 end
 
 function RIFT.Characters.Select(player, id, callback)
+    if not RIFT.Players.Get(player.ID) then
+        if callback then callback(false, "Your session is not valid, please reconnect and try again.") end
+        return
+    end
+
     Task.Spawn(function()
-        local success, error, entry = Task.Await(RIFT.Characters.Load, id)
+        local success, err, entry = Task.Await(RIFT.Characters.Load, id)
         if not success then
-            if callback then callback(false, error) end
+            if callback then callback(false, err) end
             return
         end
 
@@ -363,13 +368,13 @@ end
 
 function RIFT.Characters.Delete(id, callback)
     RIFT.DB.Handle:prepare("UPDATE `rift_characters` SET `deleted_at` = NOW() WHERE `id` = :id", { id = id },
-        function(success, error, affected)
+        function(success, err, affected)
             local deleted = success and affected > 0
             if deleted then
                 RIFT.Characters.Unload(id)
                 RIFT.Hooks.Run("characterDeleted", id)
             end
-            if callback then callback(deleted, error) end
+            if callback then callback(deleted, err) end
         end)
 end
 
@@ -381,10 +386,10 @@ end)
 
 RIFT.Hooks.Add("playerLocked", function(player, steamId)
     Task.Spawn(function()
-        local success, error, rows = Task.Await(RIFT.Characters.List, steamId)
+        local success, err, rows = Task.Await(RIFT.Characters.List, steamId)
         if not success then
             RIFT.Log.Warning("Characters", "Failed to list characters for %s: %s",
-                steamId, tostring(error))
+                steamId, tostring(err))
             RIFT.Notify.Error(player, "Failed to load your characters. Try /charlist.")
             return
         end
